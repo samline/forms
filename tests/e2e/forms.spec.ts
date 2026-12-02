@@ -116,7 +116,7 @@ test('formatting waits for the IME to finish composing', async ({ load }) => {
   await expect(page.locator('input[type="hidden"][name="amount"]')).toHaveValue('1234567')
 })
 
-test('the bundled formatter 3.3.1 transliterates slugs with charMap', async ({ load }) => {
+test('the bundled formatter transliterates slugs with charMap', async ({ load }) => {
   const page = await load(`<form id="post"><label>Slug <input name="slug"></label></form>`, 'forms')
   await page.evaluate(() =>
     (window as any).Forms.form('post').format({

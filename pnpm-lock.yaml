@@ -180,8 +180,8 @@ importers:
         specifier: 1.65.1
         version: 1.65.1
       '@samline/formatter':
-        specifier: ^3.3.1
-        version: 3.3.1
+        specifier: ^3.3.3
+        version: 3.3.3
       '@types/node':
         specifier: ^26.6.2
         version: 26.6.6
@@ -1546,8 +1546,8 @@ packages:
     resolution: {integrity: sha512-qxeuEaMGfVjLrvDtFtCCEocGdvE8UsUsDiWvg71c1BFXe+MnCuxxglt2SYodaJnt5ixNFzx9uJxEY5lbAQlLiA==}
     engines: {node: '>=20'}
 
-  '@samline/formatter@3.3.1':
-    resolution: {integrity: sha512-rFh3Y1Z+e2i3jiFW59efBadDxnNKvRBEI1Nd/qfwKSaj6vX2TGHHgnD031IX6Sc3XkrEYyyS1oYUqTZmuTE5/g==}
+  '@samline/formatter@3.3.3':
+    resolution: {integrity: sha512-nYythC0lJsDd6w1kznyPc2vwM3MG6Xg+J4Fx5fCy50kiu9BfsTb+Ex4cBeevJOZczYKbHHCIzsYMb3k2Ay5EbQ==}
     engines: {node: '>=20'}
 
   '@shikijs/core@4.6.0':
@@ -4467,7 +4467,7 @@ snapshots:
 
   '@samline/drawer@6.1.0': {}
 
-  '@samline/formatter@3.3.1':
+  '@samline/formatter@3.3.3':
     dependencies:
       libphonenumber-js: 1.13.16
 

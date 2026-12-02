@@ -2,6 +2,12 @@
 
 All notable changes to `@samline/forms` are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.1] - 2026-12-02
+
+### Changed
+
+- Bundle `@samline/formatter` 3.3.3 in the standalone browser build.
+
 ## [4.1.0] - 2026-11-27
 
 ### Fixed

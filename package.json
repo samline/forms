@@ -1,6 +1,6 @@
 {
   "name": "@samline/forms",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "TypeScript-first, framework-free form controller with validation, reactive state, serialization, auto-submit, and input formatting.",
   "keywords": [
     "forms",
@@ -111,7 +111,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
-    "@samline/formatter": "^3.3.1",
+    "@samline/formatter": "^3.3.3",
     "@types/node": "^26.6.2",
     "@vitest/coverage-v8": "^5.0.1",
     "axe-core": "^4.14.1",
