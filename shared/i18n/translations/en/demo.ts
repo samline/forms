@@ -82,6 +82,8 @@ export interface Scenario {
   readonly id: string
   readonly fields: readonly ScenarioField[]
   readonly submit: string
+  /** Visible reason shown next to a submit button that starts disabled. */
+  readonly submitHint?: string
   /**
    * `filled` styles css-error only on controls that also carry css-filled,
    * for scenarios whose rules run on load (autoValidate: true).
@@ -107,7 +109,7 @@ export const scenarios = {
     tab: 'Validation',
     title: 'Check a sign-up form before it is sent',
     description:
-      'Rules for required fields, email format, password strength and a matching confirmation. Messages appear after the first submit and update as you correct each field.',
+      'Press Create account with the fields empty, then correct each field. Rules cover required fields, email format, password strength and a matching confirmation; messages appear after the first submit and update as you type.',
     hint: 'autoValidate: false keeps the form quiet until the first submit; after that every input revalidates, and focus moves to the first field that needs attention.',
     call: 'form(element, { autoValidate: false, validators })',
     behavior: 'signup',
@@ -170,7 +172,7 @@ export const scenarios = {
     tab: 'Formatting',
     title: 'Format phone, card and amount fields while sending clean values',
     description:
-      'Type freely: each field formats as you go, and the submitted data keeps the digits your backend expects under the original field name.',
+      'Type digits in Phone (US), Card number and Amount, then press Review payment. Each field formats as you go, and the submitted data keeps the digits your backend expects under the original field name.',
     hint: 'Formatting uses the optional peer @samline/formatter. The visible input is renamed to <name>_displayed and a hidden input keeps <name> with the raw value.',
     call: "form(element, { formats: { phone: { type: 'phone', field: 'phone' } } })",
     behavior: 'checkout',
@@ -225,7 +227,7 @@ export const scenarios = {
     tab: 'Auto-submit',
     title: 'Filter a catalog as soon as the visitor changes an option',
     description:
-      'Search, a category and tag checkboxes submit themselves after a short pause. The handler receives FormData, so building the query string is one line.',
+      'Type in Search, choose a Category or tick a tag in Only show. The form submits itself after a short pause, so Apply filters is optional. The handler receives FormData, so building the query string is one line.',
     hint: 'Repeated names such as tags[] arrive as arrays. prefill() restores the same filters from a shared link, for example ?category=decor&tags[]=sale.',
     call: 'form(element, { autoSubmit: { debounce: 250 } }).prefill()',
     behavior: 'filters',
@@ -277,7 +279,7 @@ export const scenarios = {
     tab: 'Live state',
     title: 'Enable the send button only when the message is ready',
     description:
-      'A subscriber receives every state change: it counts characters, lists the fields you filled and enables the button once every rule passes.',
+      'Type in Reply to and Message. A subscriber receives every state change: it counts characters, lists the fields you filled and enables Send feedback once every rule passes.',
     hint: 'Rules run on load, so errors exist from the start. The subscriber prints only those of filled fields (state.filledFields), and the CSS highlights [css-error][css-filled] controls.',
     call: 'controller.subscribe(state => (button.disabled = !state.isValid))',
     behavior: 'feedback',
@@ -300,6 +302,8 @@ export const scenarios = {
       },
     ],
     submit: 'Send feedback',
+    submitHint:
+      'Send feedback turns on once the email is valid and the message has 20 to 140 characters.',
     readouts: [
       { id: 'valid', label: 'Status' },
       { id: 'filled', label: 'Filled fields' },
@@ -320,7 +324,7 @@ export const scenarios = {
     tab: 'Server errors',
     title: 'Show the server’s answer next to the field',
     description:
-      'The submit handler awaits a simulated availability check, then attaches the rejection to the username field with setErrors().',
+      'Type a name in Username, then press Claim username. The submit handler awaits a simulated availability check, then attaches the rejection to the field with setErrors().',
     hint: 'The simulated server answers after 600 ms. Try admin, ada or support. The error blocks another submit until you edit the username.',
     call: "controller.setErrors({ username: ['That username is already taken.'] })",
     behavior: 'username',
@@ -346,7 +350,7 @@ export const scenarios = {
     tab: 'Repeated fields',
     title: 'Collect a guest list that grows one row at a time',
     description:
-      'Add or remove rows freely; the controller notices new inputs, reads guests[] as a list and marks only the row that is still empty.',
+      'Press Add guest to add rows, or Remove to delete one, then press Send invitations. The controller notices new inputs, reads guests[] as a list and marks only the row that is still empty.',
     hint: 'Rules under each run once per input with the same name. addCleanup() removes the row buttons’ listener when the controller is destroyed.',
     call: "validators: { 'guests[]': { each: { required: true } } }",
     behavior: 'guests',
@@ -367,7 +371,7 @@ export const scenarios = {
     tab: 'Steps',
     title: 'Check one step at a time before moving on',
     description:
-      'A two-step sign-up validates only the visible step when you press Next, then the whole form on submit. Values from the first step stay in place while you go back and forth.',
+      'Press Next with the fields empty, then fill Email and Password and press Next again. Only the visible step is validated; Create workspace validates the whole form, and Back keeps your values.',
     hint: 'validate([names]) checks a subset and returns { isValid, errors }. Rules for hidden steps still run on the final submit, so nothing is skipped.',
     call: "controller.validate(['email', 'password']).isValid",
     behavior: 'wizard',
@@ -421,7 +425,7 @@ export const scenarios = {
     tab: 'Conditional rules',
     title: 'Require a date only when delivery is scheduled',
     description:
-      'A custom validator reads another field. dependsOn tells the controller to re-run it when the delivery choice changes, so switching back to standard clears the error at once.',
+      'Choose On a chosen date in Delivery, then press Confirm delivery without a date. A custom validator reads another field; dependsOn re-runs it when the choice changes, so switching back to Standard clears the error at once.',
     hint: 'validate receives { value, values, field }. Return a message to fail, or nothing to pass. The pattern rule still checks the date format when one is entered.',
     call: "date: { validate: ({ value, values }) => …, dependsOn: 'method' }",
     behavior: 'delivery',
@@ -463,7 +467,7 @@ export const scenarios = {
     tab: 'Numbers',
     title: 'Keep a quantity in range and show the total as you type',
     description:
-      'numeric, min and max reject text, decimals outside the range and empty values on submit, while observe() recalculates the total on every keystroke.',
+      'Type a number in Seats, then press Buy seats. numeric, min and max reject text, values outside the range and empty values on submit, while observe() recalculates the total on every keystroke.',
     hint: 'Numeric rules accept strict decimal strings such as 3 or 2.5 and skip empty values; add required for a mandatory field. The price lives in the script, not in a hidden input.',
     call: 'quantity: { required: true, numeric: true, min: 1, max: 10 }',
     behavior: 'order',
@@ -496,7 +500,7 @@ export const scenarios = {
     tab: 'All controls',
     title: 'Read radios, checkbox groups, multiple selects and a consent box',
     description:
-      'Every native control reports a predictable value: a radio group gives one string, a checkbox group and a multiple select give lists, and a single checkbox gives its value or an empty string.',
+      'Change Contact me by, Topics and Best days, tick the consent box and press Save preferences. A radio group gives one string, a checkbox group and a multiple select give lists, and a single checkbox gives its value or an empty string.',
     hint: 'A bare checkbox group returns a string for one checked box and an array for several; name it topics[] to always get an array. minLength on a group counts selected items.',
     call: "controller.getValue('days') // ['mon', 'thu']",
     behavior: 'preferences',
@@ -567,7 +571,7 @@ export const scenarios = {
     tab: 'Custom attributes',
     title: 'Float labels with your own attribute names',
     description:
-      'The attributes option renames css-filled and css-error, so the form follows your design system. Labels rise when a field is filled, and invalid fields turn red only after you type.',
+      'Type in Name and Email, then press Join the list. The attributes option renames css-filled and css-error, so the form follows your design system: labels rise when a field is filled, and invalid fields turn red only after you type.',
     hint: 'The controller only toggles attributes; all styling is CSS. Selectors such as .field:has([data-filled]) style the wrapper without extra JavaScript.',
     call: "form(element, { attributes: { filled: 'data-filled', error: 'data-invalid' } })",
     behavior: 'floating',
@@ -591,7 +595,7 @@ export const scenarios = {
     tab: 'Error summary',
     title: 'List every problem at the top after a failed submit',
     description:
-      'A subscriber notices each new submit attempt and inserts one summary with append(): every message links to its field, and the list disappears once the form is valid.',
+      'Press Publish event with the fields empty. A subscriber inserts one summary with append(): every message links to its field, and the list disappears once the form is valid.',
     hint: 'append() replaces an earlier node with the same class, so the summary never duplicates. Rendering into the form no longer re-triggers validation (fixed in 2.8.0).',
     call: "controller.append({ tag: 'div', class: 'error-summary', content, atStart: true })",
     behavior: 'summary',

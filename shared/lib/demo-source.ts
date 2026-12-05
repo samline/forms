@@ -127,8 +127,8 @@ ${item.fields
   <h1 id="${item.id}-heading">${escape(item.title)}</h1>
 ${fields}
   <div class="actions">${actions}
-    <button type="submit">${escape(item.submit)}</button>
-  </div>
+    <button type="submit"${item.submitHint ? ' aria-describedby="submit-hint"' : ''}>${escape(item.submit)}</button>
+  </div>${item.submitHint ? `\n  <p class="help" id="submit-hint">${escape(item.submitHint)}</p>` : ''}
 </form>
 <dl class="readouts">
 ${item.readouts.map(readout => `  <dt>${escape(readout.label)}</dt>\n  <dd><output data-readout="${readout.id}">${demo.empty}</output></dd>`).join('\n')}
