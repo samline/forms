@@ -39,7 +39,6 @@ jobs:
       - run: bun run site:build
       - run: bun run site:check:content
       - run: bun run site:check:release
-      # Chromium only, without --with-deps: the runner already has its libraries.
-      - run: pnpm exec playwright install chromium
-        timeout-minutes: 5
-      - run: bun run site:test:browser
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+        timeout-minutes: 10
+      - run: bun run site:test:browser --workers=3
