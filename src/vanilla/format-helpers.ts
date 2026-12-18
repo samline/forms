@@ -298,27 +298,13 @@ const restoreCursor = (field: HTMLInputElement | HTMLTextAreaElement, position: 
   const max = field.value.length
   const safe = clamp(position, 0, max)
 
-  const apply = () => {
-    try {
-      field.setSelectionRange(safe, safe)
-    } catch {
-      // Some input types (number, email) throw on setSelectionRange.
-      // Ignore — the caret just stays where the browser put it.
-    }
+  // A later input can arrive before the next frame. Deferring this write
+  // would move the caret back into digits the user has already entered.
+  try {
+    field.setSelectionRange(safe, safe)
+  } catch {
+    // Some input types (number, email) throw on setSelectionRange.
   }
-
-  // Android keyboard fix: defer one frame so the IME catches up before
-  // we re-position the caret. Mirrors cleave.js' `isAndroid` branch.
-  if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)) {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(apply)
-    } else {
-      setTimeout(apply, 1)
-    }
-    return
-  }
-
-  apply()
 }
 
 // `getFormatterField` re-exported above is the canonical entry point,

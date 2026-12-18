@@ -285,6 +285,63 @@ describe('format() integration', () => {
     expect(formData.get('phone_displayed')).toBe('55 1234 5678')
   })
 
+  it('keeps rapid Android input in order across animation frames', async () => {
+    __setFormatterModuleForTests(phoneFormatter)
+    const api = form('checkout-form')
+    api.format({ type: 'phone', field: 'phone' })
+    await flush()
+
+    const visible = api.getField('phone_displayed') as HTMLInputElement
+    visible.focus()
+    const android = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+    try {
+      // The first separator appears on digit three. Digit four arrives before paint.
+      for (const digit of '2025550123') {
+        visible.setRangeText(digit, visible.selectionStart!, visible.selectionEnd!, 'end')
+        visible.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+        if (visible.value.length === 5) frames.splice(0).forEach(callback => callback(16))
+      }
+      frames.forEach(callback => callback(32))
+      expect(visible.value).toBe('20 2555 0123')
+      expect(visible.selectionStart).toBe(visible.value.length)
+      expect(api.getData().formData.get('phone')).toBe('2025550123')
+    } finally {
+      vi.unstubAllGlobals()
+      android.mockRestore()
+    }
+  })
+
+  it('keeps Android Firefox phone edits intact until blur and updates the mirror immediately', async () => {
+    __setFormatterModuleForTests(phoneFormatter)
+    const api = form('checkout-form')
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android Firefox')
+    try {
+      api.format({ type: 'phone', field: 'phone' })
+      await flush()
+      const visible = api.getField('phone_displayed') as HTMLInputElement
+      visible.focus()
+      visible.value = '2025550123'
+      visible.setSelectionRange(4, 4)
+      visible.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }))
+      expect(api.getValue('phone')).toBe('')
+      visible.dispatchEvent(new Event('compositionend', { bubbles: true }))
+      expect(visible.value).toBe('2025550123')
+      expect(visible.selectionStart).toBe(4)
+      expect(api.getData().formData.get('phone')).toBe('2025550123')
+      visible.blur()
+      expect(visible.value).toBe('20 2555 0123')
+      visible.focus()
+      visible.value = '202555'
+      api.destroy()
+      visible.blur()
+      expect(visible.value).toBe('202555')
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
   it('preserves the caret position when typing at the end', async () => {
     __setFormatterModuleForTests(phoneFormatter)
     const api = form('checkout-form')

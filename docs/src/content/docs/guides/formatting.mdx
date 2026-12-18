@@ -10,6 +10,8 @@ description: 'Understand canonical and display fields, formatter lifecycle, serv
 
 Formatting pairs a visible value with a canonical value suitable for submission. It requires the optional `@samline/formatter` peer in ESM, CJS, and browser-module consumers; the global IIFE bundles the formatter.
 
+On Firefox for Android, a phone field keeps the text you type while it has focus. This prevents separators from shifting queued keystrokes. The hidden field updates on each committed edit, so submitting with the keyboard still sends the canonical value. The visible number is formatted when focus leaves the field.
+
 ## Install the optional peer
 
 ```bash

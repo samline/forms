@@ -118,6 +118,13 @@ const buildHandler = (
       return
     }
 
+    // Firefox Android can queue edits against the previous text. Rewriting it
+    // while typing shifts those edits. Commit the display on blur instead.
+    if (event.type !== 'blur' && isVisible && formatType === 'phone' &&
+        visible.ownerDocument.activeElement === visible && /Android.*Firefox/i.test(navigator.userAgent)) {
+      mirror.value = raw
+      return
+    }
     applyFormattedValue(visible, mirror, formatted, raw, inputType)
   }
   return handler
@@ -230,6 +237,8 @@ const applyFormat = async (
     )
     addListener(state, state.element, 'input', handler, true)
     addListener(state, state.element, 'compositionend', handler, true)
+    if (formatType === 'phone' && /Android.*Firefox/i.test(navigator.userAgent))
+      addListener(state, entry.visible, 'blur', handler)
     entry.handler = handler
 
     const initial = entry.visible.value
@@ -326,6 +335,7 @@ export const cleanupFormatRegistry = (state: FormControllerState): void => {
 
   for (const [fieldName, entry] of bucket) {
     if (entry.handler !== UNBOUND) {
+      entry.visible.removeEventListener('blur', entry.handler)
       state.element.removeEventListener('input', entry.handler, true)
       state.element.removeEventListener('compositionend', entry.handler, true)
     }

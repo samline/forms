@@ -2,6 +2,12 @@
 
 All notable changes to `@samline/forms` are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Restore the cursor before the next keystroke on Android. On Firefox for Android, keep phone digits editable and update the hidden value immediately, then format the visible number on blur.
+
 ## [4.1.1] - 2026-12-02
 
 ### Changed

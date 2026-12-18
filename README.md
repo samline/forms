@@ -95,7 +95,7 @@ The standalone build defines `window.Forms` and already includes `@samline/forma
 - **Reactive state:** `subscribe()` for the whole form, `observe()`/`watch()` for one field.
 - **Submission:** promise-aware `onSubmit()`, `autoSubmit()` with debounce, `setErrors()` for server responses, `prefill()` from the URL and `reset()`.
 - **Native controls:** checkbox groups, radios, multiple selects, files, repeated `name[]` inputs and controls linked with `form="id"`, including fields added later.
-- **Formatting:** `format()`, `formatAll()` and the `formats` option format phones, cards, dates, times and amounts while a hidden field submits the raw value.
+- **Formatting:** `format()`, `formatAll()` and the `formats` option format phones, cards, dates, times and amounts while a hidden field submits the raw value. On Firefox for Android, phone formatting appears when the field loses focus.
 - **DOM-free helpers:** `validateValues()` and `validateFieldValue()` run the same rules on the server; `parseFormData()` serializes any form.
 
 ### Lifecycle
