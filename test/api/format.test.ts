@@ -295,7 +295,9 @@ describe('format() integration', () => {
     visible.focus()
     const android = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
     const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+      frames.push(callback)
+    )
     try {
       // The first separator appears on digit three. Digit four arrives before paint.
       for (const digit of '2025550123') {

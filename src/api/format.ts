@@ -120,8 +120,13 @@ const buildHandler = (
 
     // Firefox Android can queue edits against the previous text. Rewriting it
     // while typing shifts those edits. Commit the display on blur instead.
-    if (event.type !== 'blur' && isVisible && formatType === 'phone' &&
-        visible.ownerDocument.activeElement === visible && /Android.*Firefox/i.test(navigator.userAgent)) {
+    if (
+      event.type !== 'blur' &&
+      isVisible &&
+      formatType === 'phone' &&
+      visible.ownerDocument.activeElement === visible &&
+      /Android.*Firefox/i.test(navigator.userAgent)
+    ) {
       mirror.value = raw
       return
     }
