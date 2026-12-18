@@ -17,7 +17,7 @@
     "@samline/drawer": "6.1.0",
     "@tailwindcss/vite": "4.3.0",
     "astro": "^7.4.13",
-    "tailwindcss": "4.3.0"
+    "tailwindcss": "4.3.5"
   },
   "private": true,
   "devDependencies": {
