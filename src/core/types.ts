@@ -23,6 +23,8 @@ export interface FieldFormatConfig {
    */
   displayField?: string
   /**
+   * For national phone inputs, maxDigits limits the displayed and submitted
+   * digits before formatting. Omit it to preserve international numbers.
    * Format-specific options forwarded to `@samline/formatter`.
    * Any key documented for the chosen `type` is accepted (e.g.
    * `country`, `delimiter`, `numeralDecimalMark`, `datePattern`).

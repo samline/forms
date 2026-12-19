@@ -33,6 +33,23 @@ describe('formatter 3 phone opt-in', () => {
     expect(mirror?.value).toBe('5512345678')
   })
 
+  it('caps pasted Mexican numbers before the real formatter falls back to unformatted digits', async () => {
+    document.body.innerHTML =
+      '<form id="mx"><input type="tel" name="phone" maxlength="12" value="551234567890" /></form>'
+    const api = form('mx')
+    api.format({
+      type: 'phone',
+      field: 'phone',
+      options: { country: 'MX', delimiter: '-', maxDigits: 10 },
+    })
+    const visible = api.getField('phone_displayed') as HTMLInputElement
+    await vi.waitFor(() => expect(visible.value).toBe('55-1234-5678'), { timeout: 5000 })
+    visible.value = '551234567890123'
+    visible.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }))
+    expect(visible.value).toBe('55-1234-5678')
+    expect(api.getValue('phone')).toBe('5512345678')
+  })
+
   it('does not load phones for other types and treats 2.x as always ready', async () => {
     const legacy: FormatterModule = {
       format: value => ({ formatted: String(value), raw: String(value), type: 'phone' }),

@@ -44,6 +44,16 @@ This is the orthogonal model: every name is a real, queryable slot. You never ne
 
 ---
 
+## Limit national phone numbers
+
+For a field that accepts exactly ten national digits, set an explicit limit.
+
+```js
+form.format({ type: 'phone', field: 'phone', options: { country: 'MX', delimiter: '-', maxDigits: 10 } })
+```
+
+Pasting `551234567890123` displays `55-1234-5678` and submits `5512345678`. The same limit applies to initial values, typing and autofill. Omit HTML `maxlength` because it counts separators. Only positive safe integers enable this limit. Leave it unset for international numbers since a dialing prefix counts toward the limit. Use a validation rule separately to reject incomplete numbers.
+
 ## Signature
 
 ```ts

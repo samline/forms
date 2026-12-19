@@ -4,6 +4,10 @@ All notable changes to `@samline/forms` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- Limit national phone inputs and their submitted value with the optional `maxDigits` setting.
+
 ### Fixed
 
 - Restore the cursor before the next keystroke on Android. On Firefox for Android, keep phone digits editable and update the hidden value immediately, then format the visible number on blur.

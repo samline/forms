@@ -94,6 +94,31 @@ describe('format() integration', () => {
     expect(mirror?.getAttribute('data-formatter-raw-for')).toBe('phone')
   })
 
+  it.each([10, undefined, 0, -1, 1.5])(
+    'limits national digits only for a valid phone maxDigits (%s)',
+    async maxDigits => {
+      __setFormatterModuleForTests({
+        format(value) {
+          const raw = String(value).replace(/\D/g, '')
+          return { formatted: raw.length === 10 ? '55-1234-5678' : raw, raw, type: 'phone' }
+        },
+      })
+      const api = form('checkout-form')
+      const input = api.getField('phone') as HTMLInputElement
+      input.value = '551234567890123'
+      api.format({ type: 'phone', field: 'phone', options: { country: 'MX', maxDigits } })
+      await flush()
+      const expected = maxDigits === 10 ? '5512345678' : '551234567890123'
+      expect(api.getValue('phone')).toBe(expected)
+      for (const inputType of ['insertFromPaste', 'insertReplacementText', 'insertText']) {
+        input.value = '55-1234-567890123'
+        input.dispatchEvent(new InputEvent('input', { inputType, bubbles: true }))
+        expect(input.value).toBe(maxDigits === 10 ? '55-1234-5678' : expected)
+        expect(api.getValue('phone')).toBe(expected)
+      }
+    }
+  )
+
   it('writes the raw value to the hidden mirror and the formatted value to the visible on input', async () => {
     __setFormatterModuleForTests(phoneFormatter)
     const api = form('checkout-form')

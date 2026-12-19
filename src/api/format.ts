@@ -44,21 +44,10 @@ const addListener = (
   target: EventTarget,
   type: string,
   handler: EventListener,
-  useCapture?: boolean
+  capture = false
 ): void => {
-  if (useCapture) {
-    target.addEventListener(type, handler, { capture: true })
-  } else {
-    target.addEventListener(type, handler)
-  }
-  const entry: {
-    element: EventTarget
-    type: string
-    handler: EventListener
-    capture?: boolean
-  } = { element: target, type, handler }
-  if (useCapture !== undefined) entry.capture = useCapture
-  state.listeners.push(entry)
+  target.addEventListener(type, handler, capture)
+  state.listeners.push({ element: target, type, handler, capture })
 }
 
 const readInputType = (event: Event): string | undefined => {
@@ -67,30 +56,13 @@ const readInputType = (event: Event): string | undefined => {
 }
 
 // Canonical mirrors use auto detection; visible input is always display-order.
-const buildAutoInterpretedOptions = (
-  formatOptions: Record<string, unknown> | undefined
-): Record<string, unknown> => ({
-  ...(formatOptions ?? {}),
-  interpretInputAs: 'auto',
-})
-
-const buildDisplayInterpretedOptions = (
-  formatOptions: Record<string, unknown> | undefined
-): Record<string, unknown> => ({
-  ...(formatOptions ?? {}),
-  interpretInputAs: 'display',
-})
-
-const shouldForceAutoInterpretation = (
-  formatOptions: Record<string, unknown> | undefined
-): boolean => formatOptions?.interpretInputAs === undefined
+type FormatValue = (value: string, canonical: boolean) => { formatted: string; raw: string }
 
 const buildHandler = (
   visible: HTMLInputElement | HTMLTextAreaElement,
   mirror: HTMLInputElement,
-  formatFn: NonNullable<Awaited<ReturnType<typeof loadFormatter>>>['format'],
-  formatType: FieldFormatConfig['type'],
-  formatOptions: Record<string, unknown> | undefined
+  formatValue: FormatValue,
+  deferDisplay: boolean
 ): ((event: Event) => void) => {
   const handler = (event: Event) => {
     if (!visible.isConnected || !mirror.isConnected) return
@@ -105,12 +77,7 @@ const buildHandler = (
 
     const rawInput = isMirror ? mirror.value : visible.value
     const inputType = readInputType(event)
-    const sourceOptions = shouldForceAutoInterpretation(formatOptions)
-      ? isMirror
-        ? buildAutoInterpretedOptions(formatOptions)
-        : buildDisplayInterpretedOptions(formatOptions)
-      : formatOptions
-    const { formatted, raw } = formatFn(rawInput, formatType, sourceOptions)
+    const { formatted, raw } = formatValue(rawInput, isMirror)
 
     if (!formatted && !raw) {
       visible.value = ''
@@ -123,9 +90,8 @@ const buildHandler = (
     if (
       event.type !== 'blur' &&
       isVisible &&
-      formatType === 'phone' &&
-      visible.ownerDocument.activeElement === visible &&
-      /Android.*Firefox/i.test(navigator.userAgent)
+      deferDisplay &&
+      visible.ownerDocument.activeElement === visible
     ) {
       mirror.value = raw
       return
@@ -160,63 +126,55 @@ const applyFormat = async (
 
     // Accept either a canonical visible field or a pre-authored display field.
     const canonicalFields = helpers.getFieldsByName(fieldName) as FormFieldElement[]
-    const candidates = canonicalFields.filter(
+    const candidate = canonicalFields.find(
       (f): f is HTMLInputElement | HTMLTextAreaElement =>
         (f instanceof HTMLInputElement && f.type !== 'hidden') || f instanceof HTMLTextAreaElement
     )
-    let visible: HTMLInputElement | HTMLTextAreaElement | null = candidates[0] ?? null
-    if (!visible) {
-      visible = findVisibleField(state.element, displayName)
-    }
+    const visible = candidate ?? findVisibleField(state.element, displayName)
     if (!visible) continue
 
     const existing = bucket.get(fieldName)
 
-    let mirror = findHiddenMirror(state.element, fieldName)
-    const mirrorIsOwned = !mirror
-    if (!mirror) mirror = ensureHiddenMirror(state.element, fieldName)
-
+    const mirror = findHiddenMirror(state.element, fieldName)
+    const mirrorIsOwned = existing?.mirrorIsOwned ?? !mirror
     renameVisibleField(visible, displayName)
-
-    if (existing) {
-      existing.displayName = displayName
-      existing.mirrorIsOwned = mirrorIsOwned
-      state.formattedFields.set(fieldName, {
-        config,
-        displayName,
-        mirrorIsOwned,
-      })
-      phase1Entries.push(existing)
-    } else {
-      const entry: FormatEntry = {
-        canonicalName: fieldName,
-        displayName,
-        visible,
-        mirror,
-        mirrorIsOwned,
-        defaultVisible: null,
-        defaultRaw: null,
-        handler: UNBOUND,
-      }
-      bucket.set(fieldName, entry)
-      state.formattedFields.set(fieldName, {
-        config,
-        displayName,
-        mirrorIsOwned,
-      })
-      phase1Entries.push(entry)
+    const entry = existing ?? {
+      canonicalName: fieldName,
+      displayName,
+      visible,
+      mirror: mirror ?? ensureHiddenMirror(state.element, fieldName),
+      mirrorIsOwned,
+      defaultVisible: null,
+      defaultRaw: null,
+      handler: UNBOUND,
     }
+    entry.displayName = displayName
+    bucket.set(fieldName, entry)
+    state.formattedFields.set(fieldName, { config, displayName, mirrorIsOwned })
+    phase1Entries.push(entry)
   }
 
   // Phase 2: load the peer, bind listeners, and normalize initial values.
   const formatter = await loadFormatter({ phone: formatType === 'phone' })
-  if (state.isDestroyed) {
+  if (state.isDestroyed || !formatter) {
     rollbackPhase1(phase1Entries, bucket, state.formattedFields)
     return
   }
-  if (!formatter) {
-    rollbackPhase1(phase1Entries, bucket, state.formattedFields)
-    return
+
+  const phone = formatType === 'phone'
+  const deferDisplay = phone && /Android.*Firefox/i.test(navigator.userAgent)
+  const formatValue: FormatValue = (value, canonical) => {
+    // Never infer a national limit from the country of an international number.
+    const limit = formatOptions?.maxDigits
+    if (phone && typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0) {
+      const digits = value.replace(/\D/g, '')
+      if (digits.length > limit) value = digits.slice(0, limit)
+    }
+    const options =
+      formatOptions?.interpretInputAs === undefined
+        ? { ...formatOptions, interpretInputAs: canonical ? 'auto' : 'display' }
+        : formatOptions
+    return formatter.format(value, formatType, options)
   }
 
   for (const entry of phase1Entries) {
@@ -224,35 +182,22 @@ const applyFormat = async (
       // Reformat without duplicating the existing capture listener.
       const current = entry.visible.value
       if (current !== '') {
-        const rebindOptions = shouldForceAutoInterpretation(formatOptions)
-          ? buildDisplayInterpretedOptions(formatOptions)
-          : formatOptions
-        const { formatted, raw } = formatter.format(current, formatType, rebindOptions)
+        const { formatted, raw } = formatValue(current, false)
         applyFormattedValue(entry.visible, entry.mirror, formatted, raw)
       }
       continue
     }
 
-    const handler = buildHandler(
-      entry.visible,
-      entry.mirror,
-      formatter.format,
-      formatType,
-      formatOptions
-    )
+    const handler = buildHandler(entry.visible, entry.mirror, formatValue, deferDisplay)
     addListener(state, state.element, 'input', handler, true)
     addListener(state, state.element, 'compositionend', handler, true)
-    if (formatType === 'phone' && /Android.*Firefox/i.test(navigator.userAgent))
-      addListener(state, entry.visible, 'blur', handler)
+    if (deferDisplay) addListener(state, entry.visible, 'blur', handler)
     entry.handler = handler
 
     const initial = entry.visible.value
     if (initial !== '') {
       // Initial values may be canonical server data; preserve explicit modes.
-      const initialOptions = shouldForceAutoInterpretation(formatOptions)
-        ? buildAutoInterpretedOptions(formatOptions)
-        : formatOptions
-      const { formatted, raw } = formatter.format(initial, formatType, initialOptions)
+      const { formatted, raw } = formatValue(initial, true)
       applyFormattedValue(entry.visible, entry.mirror, formatted, raw)
     } else if (entry.mirrorIsOwned && entry.mirror.value !== '') {
       entry.mirror.value = ''
@@ -318,8 +263,7 @@ export const resolveDisplayNameForName = (state: FormControllerState, name: stri
   const bucket = registry.get(state)
   if (!bucket) return name
   for (const [canonical, entry] of bucket) {
-    if (canonical === name) return entry.displayName
-    if (entry.displayName === name) return entry.displayName
+    if (canonical === name || entry.displayName === name) return entry.displayName
   }
   return name
 }
