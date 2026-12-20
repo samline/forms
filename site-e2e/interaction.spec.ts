@@ -20,12 +20,20 @@ test('moving back with the keyboard never hides the focused control under the he
     const hidden: string[] = []
     for (let step = 0; step < 80; step++) {
       await page.keyboard.press('Shift+Tab')
+      // Firefox and WebKit scroll to the focused control a frame later than Chromium.
+      await page.evaluate(
+        () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
       const found = await page.evaluate(selector => {
         const active = document.activeElement
         if (!active?.closest('main')) return active?.closest('footer') ? '' : 'end'
         const edge = document.querySelector(selector)!.getBoundingClientRect().bottom
-        return active.getBoundingClientRect().bottom <= edge
-          ? `${active.tagName} ${active.textContent?.trim().slice(0, 30)}`
+        const rect = active.getBoundingClientRect()
+        // Inputs must clear the header entirely. Large code panels can be
+        // taller than the viewport, but must still be visible.
+        return rect.bottom <= edge ||
+          (active.matches('input, textarea, select') && rect.top < edge - 1)
+          ? `${active.tagName} ${active.id} ${active.textContent?.trim().slice(0, 30)}`
           : ''
       }, header)
       if (found === 'end') break

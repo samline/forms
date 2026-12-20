@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { lastCopied, recordClipboard } from './clipboard'
 
 test('all destinations load only local WOFF2 faces and two heading preloads', async ({ page }) => {
   for (const path of ['./', 'examples/', 'docs/']) {
@@ -7,8 +8,11 @@ test('all destinations load only local WOFF2 faces and two heading preloads', as
     page.on('request', record)
     await page.goto(path)
     await page.evaluate(() => document.fonts.ready)
-    const fonts = requests.filter(url => /\.(woff2|ttf)$/.test(url))
-    expect(fonts).toHaveLength(3)
+    // Unique URLs: WebKit requests a preloaded face again when it uses it, and
+    // Firefox only loads the code face once a page renders code with it.
+    const fonts = [...new Set(requests.filter(url => /\.(woff2|ttf)$/.test(url)))]
+    expect(fonts.length).toBeGreaterThanOrEqual(2)
+    expect(fonts.length).toBeLessThanOrEqual(3)
     expect(
       fonts.every(
         url => url.endsWith('.woff2') && new URL(url).origin === new URL(page.url()).origin
@@ -73,7 +77,9 @@ test('delayed scripts reserve command and tab geometry without hiding source', a
     const header = page.locator('#demo .studio-header')
     const headerBefore = await header.boundingBox()
     release()
-    await page.waitForLoadState('networkidle')
+    // Deferred modules run before DOMContentLoaded. Network idle can occur
+    // while a routed module is still paused.
+    await page.waitForLoadState('domcontentloaded')
     await expect(command.locator('button')).toBeVisible()
     await expect(tabs).toBeVisible()
     expect(await command.boundingBox()).toEqual(before)
@@ -119,7 +125,7 @@ test('copy reads live highlighted source and falls back to selecting it when den
   page,
   context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await recordClipboard(page)
   await page.goto('./')
   const frame = page
     // The Installer's inactive HTML / CDN tab also holds an HTML frame.
@@ -131,7 +137,7 @@ test('copy reads live highlighted source and falls back to selecting it when den
     el.textContent = '<p>Live & literal</p>\n'
   })
   await frame.getByRole('button').click()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('<p>Live & literal</p>\n')
+  expect(await lastCopied(page)).toBe('<p>Live & literal</p>\n')
   await page.evaluate(() =>
     Object.defineProperty(navigator.clipboard, 'writeText', {
       configurable: true,

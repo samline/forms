@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { lastCopied, recordClipboard } from './clipboard'
 import { readFile, readdir } from 'node:fs/promises'
 import { codeColors } from '../shared/testing/code-colors'
 import { project } from '../shared/lib/project.mjs'
@@ -35,66 +36,70 @@ const paths = [
     ...articles.map(path => path.replace('docs//', 'docs/')),
   ]),
 ]
-test('all routes share readable metadata and fit both themes and enlarged mobile text', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of paths) {
-    await page.goto(path || './')
-    await expect(page.locator('h1')).toHaveCount(1)
-    await expect(page.locator('meta[charset]')).toHaveCount(1)
-    await expect(page.locator('meta[name=viewport]')).toHaveCount(1)
-    await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
-      'href',
-      new URL(path, project.url).href
-    )
-    // Parametrized from project.config.json: starter mode is noindex, an adapted site indexes.
-    await expect(page.locator('meta[name=robots]')).toHaveAttribute(
-      'content',
-      project.template ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'
-    )
-    for (const width of [320, 768, 1440, 320]) {
-      await page.setViewportSize({ width, height: 900 })
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(theme => {
-          document.documentElement.dataset.theme = theme
-        }, theme)
+for (const path of paths)
+  test(
+    path + ' all routes share readable metadata and fit both themes and enlarged mobile text',
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      {
+        await page.goto(path || './')
+        await expect(page.locator('h1')).toHaveCount(1)
+        await expect(page.locator('meta[charset]')).toHaveCount(1)
+        await expect(page.locator('meta[name=viewport]')).toHaveCount(1)
+        await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+          'href',
+          new URL(path, project.url).href
+        )
+        // Parametrized from project.config.json: starter mode is noindex, an adapted site indexes.
+        await expect(page.locator('meta[name=robots]')).toHaveAttribute(
+          'content',
+          project.template ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'
+        )
+        for (const width of [320, 768, 1440, 320]) {
+          await page.setViewportSize({ width, height: 900 })
+          for (const theme of ['light', 'dark']) {
+            await page.evaluate(theme => {
+              document.documentElement.dataset.theme = theme
+            }, theme)
+            expect(
+              await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+              `${path} ${width} ${theme}`
+            ).toBe(true)
+          }
+        }
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%'
+        })
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-          `${path} ${width} ${theme}`
+          `${path} enlarged: ${JSON.stringify(
+            await page.evaluate(() =>
+              [...document.querySelectorAll('body *')]
+                .filter(el => {
+                  let p = el.parentElement
+                  while (p && p !== document.body) {
+                    if (
+                      ['hidden', 'clip', 'auto', 'scroll'].includes(getComputedStyle(p).overflowX)
+                    )
+                      return false
+                    p = p.parentElement
+                  }
+                  const r = el.getBoundingClientRect()
+                  return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1)
+                })
+                .slice(0, 12)
+                .map(el => ({
+                  tag: el.tagName,
+                  class: el.className,
+                  text: el.textContent?.slice(0, 55),
+                  right: el.getBoundingClientRect().right,
+                }))
+            )
+          )}`
         ).toBe(true)
       }
     }
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%'
-    })
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      `${path} enlarged: ${JSON.stringify(
-        await page.evaluate(() =>
-          [...document.querySelectorAll('body *')]
-            .filter(el => {
-              let p = el.parentElement
-              while (p && p !== document.body) {
-                if (['hidden', 'clip', 'auto', 'scroll'].includes(getComputedStyle(p).overflowX))
-                  return false
-                p = p.parentElement
-              }
-              const r = el.getBoundingClientRect()
-              return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1)
-            })
-            .slice(0, 12)
-            .map(el => ({
-              tag: el.tagName,
-              class: el.className,
-              text: el.textContent?.slice(0, 55),
-              right: el.getBoundingClientRect().right,
-            }))
-        )
-      )}`
-    ).toBe(true)
-  }
-})
+  )
 test('Home, Examples and Docs share the title font pairing and actual preview', async ({
   page,
 }) => {
@@ -113,7 +118,9 @@ test('Home, Examples and Docs share the title font pairing and actual preview', 
   }
   // Every scenario's live preview obeys the catalog contract on all three routes:
   // a sample changes the readouts, Reset restores the initial state.
-  for (const path of ['', 'examples/', 'docs/guides/examples/']) {
+})
+for (const path of ['', 'examples/', 'docs/guides/examples/'])
+  test('confirmed reset preview ' + (path || 'Home'), async ({ page }) => {
     await page.goto(path || './')
     for (const preset of presetIds) {
       const item = scenarios[preset]
@@ -124,15 +131,20 @@ test('Home, Examples and Docs share the title font pairing and actual preview', 
       await expect(demo).toBeVisible()
       const read = () =>
         demo.locator('output[data-readout]').evaluateAll(els => els.map(el => el.textContent))
+      await expect(demo.locator('[data-reset]')).toBeEnabled()
+      await expect(demo.locator('output[data-readout]')).toHaveCount(item.readouts.length)
       await expect.poll(read).not.toContain(null)
       const initial = await read()
       await demo.getByRole('button', { name: item.samples[0].label, exact: true }).click()
       await expect.poll(read).not.toEqual(initial)
+      if (item.behavior === 'username')
+        await expect(demo.locator('[data-readout="request"]')).toHaveText(
+          'The server rejected the username'
+        )
       await demo.getByRole('button', { name: 'Reset', exact: true }).click()
-      await expect.poll(read).toEqual(initial)
+      await expect.poll(read, { message: path + ' ' + preset }).toEqual(initial)
     }
-  }
-})
+  })
 const codeFor = async (page: Page, preset: DemoPreset, mode: string) => {
   const root = page.locator(
     `[data-demo-code="${preset}"] [data-panel="${mode}"], [data-demo-code="${preset}"] [data-mode="${mode}"]`
@@ -146,7 +158,7 @@ test('file tabs copy exact highlighted source and feedback resets independently'
   page,
   context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await recordClipboard(page)
   await page.goto('examples/')
   const section = page.locator(`#${presetIds[0]}`)
   await section.getByText('Explore the code', { exact: true }).click()
@@ -158,95 +170,117 @@ test('file tabs copy exact highlighted source and feedback resets independently'
     expect(await panel.locator('code span[style]').count()).toBeGreaterThan(2)
     const copy = panel.getByRole('button')
     await copy.click()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text)
+    expect(await lastCopied(page)).toBe(text)
     await expect(copy).toContainText('Copied!')
     await expect(copy).toContainText('Copy', { timeout: 4000 })
   }
 })
-test("every scenario's copied files and complete document run in each loading mode", async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(240000)
-  const builds = {
-    cdnScript: project.delivery.cdnScript,
-    npmName: project.npmName,
-    iife: localBuilds.iife ? await readBuild(localBuilds.iife, 'iife') : null,
-    esm: localBuilds.esm ? await readBuild(localBuilds.esm, 'esm') : null,
-  }
-  await page.goto('examples/')
-  for (const preset of presetIds) {
-    const item: Scenario = scenarios[preset]
-    // Expected readouts come from the live preview, sample by sample.
-    const live = page.locator(`#${preset} package-site-demo`)
-    const read = (root: Locator) =>
-      root.locator('output[data-readout]').evaluateAll(els => els.map(el => el.textContent ?? ''))
-    const expected: string[][] = []
-    for (const sample of item.samples) {
-      await live.getByRole('button', { name: sample.label, exact: true }).click()
-      await page.waitForTimeout(item.behavior === 'username' ? 900 : 500)
-      expected.push(await read(live))
-    }
-    await live.getByRole('button', { name: 'Reset', exact: true }).click()
-    for (const mode of demoModes) {
-      const files = await codeFor(page, preset, mode)
-      const example = await context.newPage()
-      const errors: string[] = []
-      example.on('pageerror', error => errors.push(error.message))
-      await routeExample(example, files, builds)
-      // Navigate (never setContent) so each document gets fresh globals.
-      for (const document of ['index.html', 'complete/index.html']) {
-        for (const [index, sample] of item.samples.entries()) {
-          await example.goto(`https://example.test/${document}`)
-          await example.waitForTimeout(150)
-          const main = example.locator('main')
-          for (const [name, value] of Object.entries(sample.values)) {
-            const field = item.fields.find(candidate => candidate.name === name)!
-            const optionLabel = (option: string) =>
-              field.options!.find(([key]) => key === option)![1]
-            if (field.type === 'checkboxes' || field.type === 'radios') {
-              for (const option of [value].flat())
-                await main.getByLabel(optionLabel(option), { exact: true }).check()
-            } else if (field.type === 'checkbox') {
-              await main.getByLabel(field.options![0]![1], { exact: true }).check()
-            } else if (field.type === 'multiselect') {
-              await main
-                .getByLabel(field.label, { exact: true })
-                .selectOption([value].flat().map(option => ({ label: optionLabel(option) })))
-            } else if (field.type === 'select') {
-              await main.getByLabel(field.label, { exact: true }).selectOption(String(value))
-            } else {
-              await main.getByLabel(field.label, { exact: true }).fill(String(value))
-            }
-          }
-          const action = item.actions?.find(candidate => candidate.hook === sample.press)
-          if (action) await main.getByRole('button', { name: action.label, exact: true }).click()
-          else if (sample.submit) await main.getByRole('button', { name: item.submit }).click()
-          await expect
-            .poll(() => read(main), { message: `${preset} ${mode} ${document} ${sample.label}` })
-            .toEqual(expected[index])
-        }
-        // A real departure destroys the controller: later input changes nothing.
-        const before = await read(example.locator('main'))
-        await example.evaluate(() =>
-          window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
-        )
-        const text = item.fields.find(
-          field =>
-            ['text', 'email', 'password', 'tel', 'search', 'textarea', 'repeated'].includes(
-              field.type
-            ) && (field.step ?? 0) === 0
-        )
-        const input = text && example.locator('main').getByLabel(text.label, { exact: true })
-        if (input && (await input.isVisible())) await input.fill('zz')
-        await example.waitForTimeout(400)
-        expect(await read(example.locator('main'))).toEqual(before)
+for (const preset of presetIds)
+  test(
+    preset +
+      " verified every scenario's copied files and complete document run in each loading mode",
+    async ({ page, context }) => {
+      test.setTimeout(240000)
+      const builds = {
+        cdnScript: project.delivery.cdnScript,
+        npmName: project.npmName,
+        iife: localBuilds.iife ? await readBuild(localBuilds.iife, 'iife') : null,
+        esm: localBuilds.esm ? await readBuild(localBuilds.esm, 'esm') : null,
       }
-      expect(errors, `${preset} ${mode}`).toEqual([])
-      await example.close()
+      await page.goto('examples/')
+      {
+        const item: Scenario = scenarios[preset]
+        // Expected readouts come from the live preview, sample by sample.
+        const live = page.locator(`#${preset} package-site-demo`)
+        const read = (root: Locator) =>
+          root
+            .locator('output[data-readout]')
+            .evaluateAll(els => els.map(el => el.textContent ?? ''))
+        const expected: string[][] = []
+        for (const sample of item.samples) {
+          await live.getByRole('button', { name: sample.label, exact: true }).click()
+          if (item.behavior === 'username') {
+            const terminal =
+              sample.label === 'Free name'
+                ? '“ada_lovelace” is yours'
+                : 'The server rejected the username'
+            await expect(live.locator('[data-readout="request"]')).toHaveText(terminal)
+          } else await page.waitForTimeout(500)
+          expected.push(await read(live))
+        }
+        await live.getByRole('button', { name: 'Reset', exact: true }).click()
+        for (const mode of demoModes) {
+          const files = await codeFor(page, preset, mode)
+          const example = await context.newPage()
+          const errors: string[] = []
+          example.on('pageerror', error => errors.push(error.message))
+          await routeExample(example, files, builds)
+          // Navigate (never setContent) so each document gets fresh globals.
+          for (const document of ['index.html', 'complete/index.html']) {
+            for (const [index, sample] of item.samples.entries()) {
+              await example.goto(`https://example.test/${document}`)
+              if (item.behavior === 'username')
+                await expect(example.locator('main button[type=submit]')).toBeEnabled()
+              const main = example.locator('main')
+              for (const [name, value] of Object.entries(sample.values)) {
+                const field = item.fields.find(candidate => candidate.name === name)!
+                const optionLabel = (option: string) =>
+                  field.options!.find(([key]) => key === option)![1]
+                if (field.type === 'checkboxes' || field.type === 'radios') {
+                  for (const option of [value].flat())
+                    await main.getByLabel(optionLabel(option), { exact: true }).check()
+                } else if (field.type === 'checkbox') {
+                  await main.getByLabel(field.options![0]![1], { exact: true }).check()
+                } else if (field.type === 'multiselect') {
+                  await main
+                    .getByLabel(field.label, { exact: true })
+                    .selectOption([value].flat().map(option => ({ label: optionLabel(option) })))
+                } else if (field.type === 'select') {
+                  await main.getByLabel(field.label, { exact: true }).selectOption(String(value))
+                } else {
+                  await main.getByLabel(field.label, { exact: true }).fill(String(value))
+                }
+              }
+              const action = item.actions?.find(candidate => candidate.hook === sample.press)
+              if (action)
+                await main.getByRole('button', { name: action.label, exact: true }).click()
+              else if (sample.submit) {
+                const submit = main.getByRole('button', { name: item.submit })
+                await expect(async () => {
+                  await example.mouse.move(1, 1)
+                  await submit.hover({ timeout: 1500 })
+                  expect(await submit.evaluate(el => el.matches(':hover'))).toBe(true)
+                }).toPass({ timeout: 5000 })
+                await submit.click()
+              }
+              await expect
+                .poll(() => read(main), {
+                  message: `${preset} ${mode} ${document} ${sample.label}`,
+                })
+                .toEqual(expected[index])
+            }
+            // A real departure destroys the controller: later input changes nothing.
+            const before = await read(example.locator('main'))
+            await example.evaluate(() =>
+              window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
+            )
+            const text = item.fields.find(
+              field =>
+                ['text', 'email', 'password', 'tel', 'search', 'textarea', 'repeated'].includes(
+                  field.type
+                ) && (field.step ?? 0) === 0
+            )
+            const input = text && example.locator('main').getByLabel(text.label, { exact: true })
+            if (input && (await input.isVisible())) await input.fill('zz')
+            await example.waitForTimeout(400)
+            expect(await read(example.locator('main'))).toEqual(before)
+          }
+          expect(errors, `${preset} ${mode}`).toEqual([])
+          await example.close()
+        }
+      }
     }
-  }
-})
+  )
 test('every native select uses the shared Select styling', async ({ page }) => {
   let total = 0
   for (const path of paths) {
@@ -325,35 +359,36 @@ test('no JavaScript preserves content, code, alternative installs and mobile nav
   await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible()
   await context.close()
 })
-test('all pages pass automated accessibility checks in both themes', async ({ page }) => {
-  test.setTimeout(120000)
-  const axe = await readFile(
-    new URL('../node_modules/axe-core/axe.min.js', import.meta.url),
-    'utf8'
-  )
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of paths) {
-    await page.goto(path || './')
-    await page.addScriptTag({ content: axe })
-    for (const theme of ['dark', 'light']) {
-      await page.evaluate(async theme => {
-        document.documentElement.dataset.theme = theme
-        await document.fonts.ready
-        await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))
-      }, theme)
-      const violations = await page.evaluate(async () => {
-        const result = await (window as any).axe.run(document, {
-          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'] },
+for (const path of paths)
+  test(path + ' all pages pass automated accessibility checks in both themes', async ({ page }) => {
+    test.setTimeout(120000)
+    const axe = await readFile(
+      new URL('../node_modules/axe-core/axe.min.js', import.meta.url),
+      'utf8'
+    )
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    {
+      await page.goto(path || './')
+      await page.addScriptTag({ content: axe })
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(async theme => {
+          document.documentElement.dataset.theme = theme
+          await document.fonts.ready
+          await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))
+        }, theme)
+        const violations = await page.evaluate(async () => {
+          const result = await (window as any).axe.run(document, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'] },
+          })
+          return result.violations.map((item: any) => ({
+            id: item.id,
+            nodes: item.nodes.map((n: any) => n.target),
+          }))
         })
-        return result.violations.map((item: any) => ({
-          id: item.id,
-          nodes: item.nodes.map((n: any) => n.target),
-        }))
-      })
-      expect(violations, `${path} ${theme}`).toEqual([])
+        expect(violations, `${path} ${theme}`).toEqual([])
+      }
     }
-  }
-})
+  })
 
 test('highlighting has the same computed palette across all three routes', async ({ page }) => {
   for (const theme of ['dark', 'light']) {
