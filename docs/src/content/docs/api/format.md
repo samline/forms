@@ -142,13 +142,14 @@ The helper in [`src/vanilla/format-helpers.ts`](https://github.com/samline/forms
 - The caret position is captured **before** the value is rewritten.
 - After `FormatterResult.formatted` is written, the helper counts the number of non-format characters (digits, ASCII letters) to the left of the original caret and re-positions the caret at the same logical index in the new value, skipping delimiters.
 - When the user deletes one character that sits right before a delimiter, the helper pulls the caret back one extra position to mirror cleave's `postDelimiterBackspace` behaviour so the cursor never ends up "jumping" past a delimiter that disappeared.
-- On Android, the caret restoration is deferred one animation frame via `requestAnimationFrame` to work around the IME quirk that causes the caret to land at the end on the first frame after a value rewrite.
+- After a rewrite the helper restores the caret synchronously. A deferred write could move it back into digits typed before the next animation frame.
+- In Firefox on Android, phone fields keep the text being edited until the field loses focus. The hidden input receives the canonical digits after every committed edit. When the keyboard closes without a blur, the visible text remains editable until focus moves. Read the canonical field for submission.
 
 ## Cleanup
 
 `destroy()` calls a dedicated cleanup routine that:
 
-- removes the `input` listener registered by `format()` (capture-phase, matched on registration),
+- removes the capture listeners for `input` and `compositionend` and any phone-specific `blur` listener,
 - restores the visible's name to the canonical form so the DOM goes back to the developer's authored state,
 - removes hidden raw mirrors that **this** controller created (mirrors authored before `format()` was called carry no `data-formatter-raw-for` attribute and survive `destroy()`),
 - clears the `formattedFields` registry so the controller can be garbage-collected.

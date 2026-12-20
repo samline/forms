@@ -340,6 +340,34 @@ describe('format() integration', () => {
     }
   })
 
+  it('keeps each queued Firefox Android phone digit in order through blur', async () => {
+    __setFormatterModuleForTests(phoneFormatter)
+    const api = form('checkout-form')
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android Firefox')
+    try {
+      api.format({ type: 'phone', field: 'phone' })
+      await flush()
+      const field = api.getField('phone_displayed') as HTMLInputElement
+      field.focus()
+      let digits = ''
+      for (const digit of '2025550123') {
+        digits += digit
+        field.setRangeText(digit, field.selectionStart!, field.selectionEnd!, 'end')
+        field.dispatchEvent(
+          new InputEvent('input', { bubbles: true, data: digit, inputType: 'insertText' })
+        )
+        expect(field.value).toBe(digits)
+        expect(field.selectionStart).toBe(digits.length)
+        expect(api.getValue('phone')).toBe(digits)
+      }
+      field.blur()
+      expect(field.value).toBe('20 2555 0123')
+      expect(api.getValue('phone')).toBe(digits)
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
   it('keeps Android Firefox phone edits intact until blur and updates the mirror immediately', async () => {
     __setFormatterModuleForTests(phoneFormatter)
     const api = form('checkout-form')
