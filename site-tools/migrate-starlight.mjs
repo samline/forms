@@ -147,9 +147,10 @@ export async function migrate(args = process.argv.slice(2)) {
   const manifest = JSON.parse(
     await readFile(values.manifest ?? join(root, 'site-tools/doc-migration.json'), 'utf8')
   )
-  const sourceRoot = values.source ?? manifest.source
+  const sourceRoot = values.source
   if (!sourceRoot)
-    throw new Error('Usage: bun run migrate:starlight --source ../pkg/src/content/docs')
+    throw new Error('Usage: bun run site:migrate:starlight --source ../pkg/src/content/docs')
+  if (!manifest.pages.length) throw new Error('Supply --manifest with a nonempty list of pages')
   const routes = Object.fromEntries(
     manifest.pages.map(page => [
       routeOf(page.source)
